@@ -593,10 +593,10 @@
             try {
                 const area = isStodulkyPage ? "stodulky" : "letnany";
                 const response = await fetch(`/api/menus?area=${area}`, { cache: "no-store" });
-                const result = await response.json();
                 if (!response.ok) {
-                    throw new Error(result.error || "Nabídky se nepodařilo načíst.");
+                    throw new Error("Nabídky se nepodařilo načíst. Zkus to prosím znovu.");
                 }
+                const result = await response.json();
 
                 const restaurants = result.restaurants.filter(restaurant => restaurant.area === area);
                 restaurantGrid.replaceChildren(...restaurants.map(createRestaurantCard));

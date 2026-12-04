@@ -1,5 +1,3 @@
-import { PDFParse } from "pdf-parse";
-
 const restaurants = [
     {
         id: "globus",
@@ -571,6 +569,7 @@ async function loadBistro3B() {
     const pageResponse = await getResponseBody(restaurants[5].url);
     const pdfUrl = extractBistroPdfUrl(await pageResponse.text());
     const pdfResponse = await getResponseBody(pdfUrl);
+    const { PDFParse } = await import("pdf-parse");
     const parser = new PDFParse({ data: new Uint8Array(await pdfResponse.arrayBuffer()) });
     let text;
     try {
