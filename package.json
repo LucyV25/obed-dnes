@@ -1,0 +1,10 @@
+{
+  "name": "obed-dnes",
+  "version": "1.0.0",
+  "description": "Dnešní obědová menu restaurací v Čakovicích a okolí.",
+  "scripts": {
+    "start": "node scripts/lunch-menu-server.mjs"
+  },
+  "type": "module",
+  "private": true
+}

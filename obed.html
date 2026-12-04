@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f5ef">
+    <meta name="description" content="Dnešní obědové menu restaurací přehledně na jednom místě.">
+    <title>Oběd dnes — co bude k obědu?</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --ink: #26352c;
+            --muted: #788078;
+            --paper: #fffefa;
+            --canvas: #f7f5ef;
+            --green: #2f6749;
+            --green-dark: #214b35;
+            --green-light: #e8f0e8;
+            --orange: #e9824c;
+            --line: #e9e7df;
+            font-family: "Segoe UI", Arial, sans-serif;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            min-width: 320px;
+            margin: 0;
+            background:
+                radial-gradient(ellipse at 82% 4%, rgba(232, 240, 232, .8), transparent 34rem),
+                var(--canvas);
+            color: var(--ink);
+            font-size: 15px;
+            line-height: 1.55;
+        }
+
+        button, a { font: inherit; }
+        a { color: inherit; }
+        button:focus-visible, a:focus-visible {
+            outline: 3px solid #78a984;
+            outline-offset: 3px;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: min(100% - 48px, 1120px);
+            min-height: 82px;
+            margin: 0 auto;
+        }
+
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 11px;
+            color: var(--ink);
+            font-size: 16px;
+            font-weight: 750;
+            letter-spacing: -.025em;
+            text-decoration: none;
+        }
+
+        .brand-mark {
+            display: grid;
+            width: 38px;
+            height: 38px;
+            place-items: center;
+            border-radius: 13px;
+            background: var(--green);
+            color: white;
+        }
+
+        .brand-mark svg { width: 21px; height: 21px; }
+
+        .top-date {
+            color: var(--muted);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        main {
+            width: min(100% - 48px, 920px);
+            margin: 0 auto;
+            padding: 46px 0 76px;
+        }
+
+        .intro { margin-bottom: 34px; }
+
+        .eyebrow {
+            margin: 0 0 12px;
+            color: var(--green);
+            font-size: 11px;
+            font-weight: 750;
+            letter-spacing: .15em;
+            text-transform: uppercase;
+        }
+
+        h1, h2, p { margin-top: 0; }
+
+        h1 {
+            max-width: 660px;
+            margin-bottom: 12px;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: clamp(38px, 6vw, 58px);
+            font-weight: 500;
+            letter-spacing: -.055em;
+            line-height: 1.08;
+        }
+
+        h1 span { color: var(--green); }
+
+        .intro-copy {
+            max-width: 560px;
+            margin-bottom: 0;
+            color: var(--muted);
+            font-size: 16px;
+        }
+
+        .menu-card {
+            overflow: hidden;
+            border: 1px solid rgba(38, 53, 44, .08);
+            border-radius: 22px;
+            background: var(--paper);
+            box-shadow: 0 18px 50px rgba(49, 62, 49, .08);
+        }
+
+        .results-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            margin: 0 0 16px;
+        }
+
+        .results-heading h2 {
+            margin: 0;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 24px;
+            font-weight: 500;
+            letter-spacing: -.03em;
+        }
+
+        .restaurant-grid { display: grid; gap: 16px; }
+
+        .restaurant-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 22px;
+            padding: 28px 32px 23px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .location {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 8px;
+            color: var(--green);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+        }
+
+        .location svg { width: 13px; height: 13px; }
+
+        .restaurant-head h2 {
+            margin: 0;
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: 25px;
+            font-weight: 500;
+            letter-spacing: -.03em;
+        }
+
+        .restaurant-name-line {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 9px;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            min-height: 23px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: var(--green-light);
+            color: var(--green-dark);
+            font-size: 9px;
+            font-weight: 750;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+        }
+
+        .status-badge.closed, .status-badge.error {
+            background: #fae9e5;
+            color: #983b2d;
+        }
+
+        .status-badge.unavailable {
+            background: #f3efe3;
+            color: #796333;
+        }
+
+        .source-link {
+            flex: 0 0 auto;
+            margin-top: 15px;
+            color: var(--green);
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration-thickness: 1px;
+            text-underline-offset: 3px;
+        }
+
+        .menu-content { padding: 22px 32px 30px; }
+
+        .menu-day {
+            margin: 0 0 8px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .menu-day span {
+            margin-left: 7px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .restaurant-note {
+            margin: 12px 0 0;
+            color: #8d493d;
+            font-size: 12px;
+        }
+
+        .refresh-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 40px;
+            padding: 0 13px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: white;
+            color: var(--ink);
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 700;
+            transition: background .15s ease, border-color .15s ease;
+        }
+
+        .refresh-button:hover:not(:disabled) {
+            border-color: #bacdbd;
+            background: #f7faf6;
+        }
+
+        .refresh-button:disabled { cursor: wait; opacity: .7; }
+        .refresh-button svg { width: 15px; height: 15px; }
+        .refresh-button.is-loading svg { animation: spin .8s linear infinite; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .menu-list {
+            display: grid;
+            gap: 0;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        .menu-item {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 18px;
+            min-height: 69px;
+            padding: 13px 2px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .dish {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+        }
+
+        .dish-portion {
+            flex: 0 0 auto;
+            min-width: 47px;
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .dish-name {
+            font-size: 14px;
+            font-weight: 600;
+            line-height: 1.5;
+        }
+
+        .dish-price {
+            white-space: nowrap;
+            color: var(--green-dark);
+            font-size: 14px;
+            font-weight: 750;
+        }
+
+        .menu-status {
+            min-height: 22px;
+            margin: 13px 0 0;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .menu-status.error {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #a13e30;
+        }
+
+        .menu-status.error::before {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #c55345;
+            content: "";
+        }
+
+        .loading-message, .empty-message {
+            padding: 28px 8px;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        .loading-message[hidden] { display: none; }
+        .loading-message.error { color: #a13e30; }
+
+        .below-note {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-top: 22px;
+            padding: 16px 18px;
+            border: 1px solid #e5ebe2;
+            border-radius: 14px;
+            background: rgba(232, 240, 232, .52);
+            color: #5e6b60;
+            font-size: 12px;
+        }
+
+        .below-note svg {
+            flex: 0 0 auto;
+            width: 17px;
+            height: 17px;
+            margin-top: 1px;
+            color: var(--green);
+        }
+
+        .below-note p { margin: 0; }
+
+        footer {
+            margin-top: 38px;
+            color: #93988f;
+            font-size: 11px;
+            text-align: center;
+        }
+
+        @media (max-width: 600px) {
+            .topbar { width: min(100% - 32px, 1120px); min-height: 68px; }
+            .top-date { font-size: 11px; }
+            main { width: min(100% - 32px, 920px); padding: 34px 0 52px; }
+            .intro { margin-bottom: 25px; }
+            .intro-copy { font-size: 14px; }
+            .restaurant-head { padding: 22px 20px 19px; }
+            .restaurant-head h2 { font-size: 22px; }
+            .source-link { margin-top: 14px; font-size: 11px; }
+            .menu-content { padding: 18px 20px 23px; }
+            .results-heading h2 { font-size: 22px; }
+            .menu-day span { display: block; margin: 2px 0 0; }
+            .menu-item { gap: 10px; min-height: 65px; }
+            .dish { align-items: flex-start; gap: 7px; }
+            .dish-portion { min-width: 42px; padding-top: 2px; font-size: 10px; }
+            .dish-name, .dish-price { font-size: 12px; }
+            .refresh-button { gap: 6px; min-height: 38px; padding: 0 9px; font-size: 11px; }
+            .below-note { padding: 14px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="/obed.html" aria-label="Oběd dnes — úvodní stránka">
+            <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M7 3v7M4.5 3v4a2.5 2.5 0 0 0 5 0V3M7 9.5V21M16 3v18M16 3c2.1 2.1 3 4.7 3 7h-3"/>
+                </svg>
+            </span>
+            <span>oběd dnes</span>
+        </a>
+        <time class="top-date" id="today-date"></time>
+    </header>
+
+    <main>
+        <section class="intro" aria-labelledby="page-title">
+            <p class="eyebrow">Každý den něco dobrého</p>
+            <h1 id="page-title">Kam dnes<br><span>na oběd?</span></h1>
+            <p class="intro-copy">Dnešní nabídky restaurací v Čakovicích a okolí přehledně na jednom místě.</p>
+        </section>
+
+        <section aria-labelledby="restaurants-title">
+            <div class="results-heading">
+                <h2 id="restaurants-title">Restaurace v okolí</h2>
+                <button class="refresh-button" id="refresh-button" type="button">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <path d="M16.25 7.5A6.67 6.67 0 0 0 4.8 5L3.33 6.67m0 0V3.75m0 2.92h2.92m-2.5 5.83a6.67 6.67 0 0 0 11.45 2.5l1.47-1.67m0 0v2.92m0-2.92h-2.92" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <span>Obnovit nabídky</span>
+                </button>
+            </div>
+            <p class="loading-message" id="loading-message" aria-live="polite">Načítám dnešní nabídky…</p>
+            <div class="restaurant-grid" id="restaurant-grid"></div>
+        </section>
+
+        <aside class="below-note">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M10 9v4M10 6.25h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+            </svg>
+            <p>Nabídky se načítají z webů restaurací při otevření stránky nebo po obnovení. Jídelna Čakovice načítá dnešní menu přes Meníčka.cz.</p>
+        </aside>
+
+        <footer>Údaje o jídlech a cenách se mohou během dne změnit. Aktuální informace ověř na webu restaurace.</footer>
+    </main>
+
+    <script>
+        const restaurantGrid = document.querySelector("#restaurant-grid");
+        const loadingMessage = document.querySelector("#loading-message");
+        const refreshButton = document.querySelector("#refresh-button");
+
+        document.querySelector("#today-date").textContent = new Intl.DateTimeFormat("cs-CZ", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            timeZone: "Europe/Prague"
+        }).format(new Date());
+
+        function createTextElement(tagName, className, text) {
+            const element = document.createElement(tagName);
+            element.className = className;
+            element.textContent = text;
+            return element;
+        }
+
+        function createMenuItem(item) {
+            const row = document.createElement("li");
+            row.className = "menu-item";
+
+            const dish = document.createElement("div");
+            dish.className = "dish";
+
+            const portion = document.createElement("span");
+            portion.className = "dish-portion";
+            portion.textContent = item.portion;
+
+            const name = document.createElement("span");
+            name.className = "dish-name";
+            name.textContent = item.name;
+
+            const price = document.createElement("span");
+            price.className = "dish-price";
+            price.textContent = item.price;
+
+            dish.append(portion, name);
+            row.append(dish, price);
+            return row;
+        }
+
+        function createRestaurantCard(restaurant) {
+            const card = document.createElement("article");
+            card.className = "menu-card";
+
+            const header = document.createElement("header");
+            header.className = "restaurant-head";
+
+            const headingGroup = document.createElement("div");
+            const location = createTextElement("span", "location", restaurant.location);
+            const nameLine = document.createElement("div");
+            nameLine.className = "restaurant-name-line";
+            nameLine.append(createTextElement("h2", "", restaurant.name));
+
+            const badgeLabels = {
+                available: "Menu na dnešek",
+                closed: "Dnes zavřeno",
+                unavailable: "Menu na webu chybí",
+                error: "Menu se nenačetlo"
+            };
+            const badge = createTextElement("span", `status-badge ${restaurant.status}`, badgeLabels[restaurant.status]);
+            nameLine.append(badge);
+            headingGroup.append(location, nameLine);
+
+            const sourceLink = document.createElement("a");
+            sourceLink.className = "source-link";
+            sourceLink.href = restaurant.url;
+            sourceLink.target = "_blank";
+            sourceLink.rel = "noopener noreferrer";
+            sourceLink.textContent = "Web restaurace ↗";
+            header.append(headingGroup, sourceLink);
+
+            const content = document.createElement("div");
+            content.className = "menu-content";
+            content.append(createTextElement("p", "menu-day", restaurant.date || "Dnešní nabídka"));
+
+            if (restaurant.items.length > 0) {
+                const list = document.createElement("ul");
+                list.className = "menu-list";
+                list.setAttribute("aria-label", `Nabídka: ${restaurant.name}`);
+                list.append(...restaurant.items.map(createMenuItem));
+                content.append(list);
+            } else {
+                const message = createTextElement("p", "empty-message", restaurant.message);
+                content.append(message);
+            }
+
+            if (restaurant.notice) {
+                content.append(createTextElement("p", "restaurant-note", restaurant.notice));
+            }
+
+            if (restaurant.fetchedAt) {
+                const time = new Intl.DateTimeFormat("cs-CZ", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    timeZone: "Europe/Prague"
+                }).format(new Date(restaurant.fetchedAt));
+                content.append(createTextElement("p", "menu-status", `Aktualizováno v ${time}.`));
+            }
+
+            card.append(header, content);
+            return card;
+        }
+
+        async function loadMenu() {
+            refreshButton.disabled = true;
+            refreshButton.classList.add("is-loading");
+            loadingMessage.hidden = false;
+            loadingMessage.textContent = "Načítám dnešní menu…";
+            loadingMessage.classList.remove("error");
+
+            try {
+                const response = await fetch("/api/menus", { cache: "no-store" });
+                const result = await response.json();
+                if (!response.ok) {
+                    throw new Error(result.error || "Nabídky se nepodařilo načíst.");
+                }
+
+                restaurantGrid.replaceChildren(...result.restaurants.map(createRestaurantCard));
+                loadingMessage.hidden = true;
+            } catch (error) {
+                restaurantGrid.replaceChildren();
+                loadingMessage.classList.add("error");
+                loadingMessage.textContent = error.message || "Nabídky se nepodařilo načíst. Zkus to prosím znovu.";
+            } finally {
+                refreshButton.disabled = false;
+                refreshButton.classList.remove("is-loading");
+            }
+        }
+
+        refreshButton.addEventListener("click", loadMenu);
+        loadMenu();
+    </script>
+</body>
+</html>
