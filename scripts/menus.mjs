@@ -569,6 +569,10 @@ async function loadBistro3B() {
     const pageResponse = await getResponseBody(restaurants[5].url);
     const pdfUrl = extractBistroPdfUrl(await pageResponse.text());
     const pdfResponse = await getResponseBody(pdfUrl);
+    const { DOMMatrix, ImageData, Path2D } = await import("@napi-rs/canvas");
+    if (!globalThis.DOMMatrix) globalThis.DOMMatrix = DOMMatrix;
+    if (!globalThis.ImageData) globalThis.ImageData = ImageData;
+    if (!globalThis.Path2D) globalThis.Path2D = Path2D;
     const { PDFParse } = await import("pdf-parse");
     const parser = new PDFParse({ data: new Uint8Array(await pdfResponse.arrayBuffer()) });
     let text;
