@@ -12,6 +12,10 @@ npm start
 
 Na počítači otevři `http://127.0.0.1:4174`. Server vypíše také adresu pro přístup přes domácí Wi-Fi. Telefon musí být na stejné Wi-Fi; adresu z terminálu otevři v mobilním prohlížeči. Server nech spuštěný. Pokud se Windows Firewall zeptá, povol Node.js pouze pro soukromé sítě.
 
+## Nasazení na Vercel
+
+Projekt používá statickou stránku v `public/` a serverless endpoint v `api/menus.js`. Na Vercelu importuj GitHub repozitář a jako framework vyber **Other**. Build command nech prázdný a output directory nastav na `public`.
+
 ## Zdroje menu
 
 - Restaurace Globus, Praha-Čakovice
