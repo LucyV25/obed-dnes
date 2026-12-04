@@ -17,7 +17,7 @@ function sendJson(response, status, body) {
 const server = createServer(async (request, response) => {
     const pathname = new URL(request.url, "http://localhost").pathname;
 
-    if (request.method === "GET" && pathname === "/") {
+    if (request.method === "GET" && (pathname === "/" || pathname === "/stodulky" || pathname === "/stodulky/")) {
         response.writeHead(200, {
             "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "no-store",
@@ -29,7 +29,8 @@ const server = createServer(async (request, response) => {
     }
 
     if (request.method === "GET" && pathname === "/api/menus") {
-        const restaurants = await loadMenus();
+        const area = new URL(request.url, "http://localhost").searchParams.get("area") || "all";
+        const restaurants = await loadMenus(area);
         sendJson(response, 200, { restaurants });
         return;
     }

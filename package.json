@@ -6,5 +6,8 @@
     "start": "node scripts/lunch-menu-server.mjs"
   },
   "type": "module",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "pdf-parse": "^2.4.5"
+  }
 }

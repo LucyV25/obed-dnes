@@ -11,7 +11,8 @@ export default async function handler(request, response) {
         return;
     }
 
-    const restaurants = await loadMenus();
+    const area = request.query?.area || "all";
+    const restaurants = await loadMenus(area);
     response.statusCode = 200;
     response.end(JSON.stringify({ restaurants }));
 }

@@ -1,0 +1,12 @@
+{
+  "rewrites": [
+    {
+      "source": "/stodulky",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/stodulky/",
+      "destination": "/index.html"
+    }
+  ]
+}

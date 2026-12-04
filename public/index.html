@@ -87,6 +87,30 @@
 
         .intro { margin-bottom: 34px; }
 
+        .location-switch {
+            display: inline-flex;
+            gap: 5px;
+            margin: 0 0 28px;
+            padding: 5px;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            background: rgba(255, 254, 250, .8);
+        }
+
+        .location-switch a {
+            padding: 9px 16px;
+            border-radius: 999px;
+            color: var(--muted);
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+        }
+
+        .location-switch a[aria-current="page"] {
+            background: var(--green);
+            color: white;
+        }
+
         .eyebrow {
             margin: 0 0 12px;
             color: var(--green);
@@ -412,8 +436,13 @@
         <section class="intro" aria-labelledby="page-title">
             <p class="eyebrow">Každý den něco dobrého</p>
             <h1 id="page-title">Kam dnes<br><span>na oběd?</span></h1>
-            <p class="intro-copy">Dnešní nabídky restaurací v Čakovicích a okolí přehledně na jednom místě.</p>
+            <p class="intro-copy" id="intro-copy">Dnešní nabídky restaurací v Letňanech, Čakovicích a okolí přehledně na jednom místě.</p>
         </section>
+
+        <nav class="location-switch" aria-label="Vybrat lokalitu">
+            <a href="/" id="letnany-link">Letňany a okolí</a>
+            <a href="/stodulky" id="stodulky-link">Stodůlky</a>
+        </nav>
 
         <section aria-labelledby="restaurants-title">
             <div class="results-heading">
@@ -444,6 +473,14 @@
         const restaurantGrid = document.querySelector("#restaurant-grid");
         const loadingMessage = document.querySelector("#loading-message");
         const refreshButton = document.querySelector("#refresh-button");
+        const isStodulkyPage = /^\/stodulky\/?$/.test(window.location.pathname);
+
+        document.querySelector("#letnany-link").setAttribute("aria-current", isStodulkyPage ? "false" : "page");
+        document.querySelector("#stodulky-link").setAttribute("aria-current", isStodulkyPage ? "page" : "false");
+        if (isStodulkyPage) {
+            document.querySelector("#intro-copy").textContent = "Dnešní polední nabídky restaurací ve Stodůlkách pro tebe a kolegy.";
+            document.querySelector("#restaurants-title").textContent = "Restaurace ve Stodůlkách";
+        }
 
         document.querySelector("#today-date").textContent = new Intl.DateTimeFormat("cs-CZ", {
             weekday: "long",
@@ -554,13 +591,15 @@
             loadingMessage.classList.remove("error");
 
             try {
-                const response = await fetch("/api/menus", { cache: "no-store" });
+                const area = isStodulkyPage ? "stodulky" : "letnany";
+                const response = await fetch(`/api/menus?area=${area}`, { cache: "no-store" });
                 const result = await response.json();
                 if (!response.ok) {
                     throw new Error(result.error || "Nabídky se nepodařilo načíst.");
                 }
 
-                restaurantGrid.replaceChildren(...result.restaurants.map(createRestaurantCard));
+                const restaurants = result.restaurants.filter(restaurant => restaurant.area === area);
+                restaurantGrid.replaceChildren(...restaurants.map(createRestaurantCard));
                 loadingMessage.hidden = true;
             } catch (error) {
                 restaurantGrid.replaceChildren();

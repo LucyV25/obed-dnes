@@ -3,25 +3,51 @@ const restaurants = [
         id: "globus",
         name: "Restaurace Globus",
         location: "Praha · Čakovice",
+        area: "letnany",
         url: "https://www.globus.cz/praha-cakovice/sluzby/restaurace"
     },
     {
         id: "jidelnacka",
         name: "Jídelna Čakovice",
         location: "Praha · Čakovice",
+        area: "letnany",
         url: "https://www.jidelnacakovice.cz/denni-menu/"
     },
     {
         id: "chelsea",
         name: "Pivnice Chelsea",
         location: "Praha · Letňany",
+        area: "letnany",
         url: "https://www.pivnicechelsea.cz/denni-menu/"
     },
     {
         id: "srdcovka",
         name: "Srdcovka Skleník",
         location: "Praha · Letňany",
+        area: "letnany",
         url: "https://srdcovka-sklenik.cz/denni-nabidka"
+    },
+    {
+        id: "kolkovna-stodulky",
+        name: "Kolkovna Stodůlky",
+        location: "Praha · Stodůlky",
+        area: "stodulky",
+        url: "https://stodulky.kolkovna.cz/#poledni-menu"
+    },
+    {
+        id: "bistro-3b",
+        name: "Bistro 3B",
+        location: "Praha · Stodůlky",
+        area: "stodulky",
+        url: "https://bistro3b.cz/?lang=cs"
+    },
+    {
+        id: "perfect-canteen-kb-stodulky",
+        name: "Perfect Canteen · Komerční banka",
+        location: "Praha · Stodůlky",
+        area: "stodulky",
+        url: "https://perfectcanteen.cz/nase-podniky/komercni-banka-stodulky/",
+        notice: "Podnik je určen výhradně zaměstnancům klienta."
     }
 ];
 
@@ -138,6 +164,183 @@ function extractSrdcovkaMenu(html) {
     }
 
     return null;
+}
+
+function todayIsoDate() {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        timeZone: "Europe/Prague"
+    }).formatToParts(new Date());
+    const year = parts.find(part => part.type === "year").value;
+    const month = parts.find(part => part.type === "month").value;
+    const day = parts.find(part => part.type === "day").value;
+    return `${year}-${month}-${day}`;
+}
+
+function extractKolkovnaMenu(html) {
+    const dayPattern = /<div\b[^>]*class=['"][^'"]*\bop-menu-day\b[^'"]*['"][^>]*data-date=['"](\d{4}-\d{2}-\d{2})['"][^>]*>/gi;
+    const dayMatches = [...html.matchAll(dayPattern)];
+    const today = todayIsoDate();
+    const dayIndex = dayMatches.findIndex(match => match[1] === today);
+    if (dayIndex === -1) {
+        return null;
+    }
+
+    const dayMatch = dayMatches[dayIndex];
+    const end = dayIndex + 1 < dayMatches.length ? dayMatches[dayIndex + 1].index : html.length;
+    const section = html.slice(dayMatch.index, end);
+    const headingMatch = /<h3\b[^>]*class=['"][^'"]*\bop-menu-title\b[^'"]*['"][^>]*>([\s\S]*?)<\/h3>/i.exec(section);
+    const itemPattern = /<strong\b[^>]*>([\s\S]*?)<\/strong>\s*<br\s*\/?>\s*([\s\S]*?)<br\s*\/?>\s*<span\b[^>]*class=['"][^'"]*\bprice\b[^'"]*['"][^>]*>([\s\S]*?)<\/span>/gi;
+    const items = [];
+    let itemMatch;
+
+    while ((itemMatch = itemPattern.exec(section)) !== null) {
+        const name = textFromHtml(itemMatch[2]);
+        if (name) {
+            items.push({
+                portion: textFromHtml(itemMatch[1]),
+                name,
+                price: textFromHtml(itemMatch[3])
+            });
+        }
+    }
+
+    if (items.length === 0) {
+        throw new Error("Kolkovna Stodůlky page did not contain readable daily menu items.");
+    }
+
+    return {
+        date: headingMatch ? textFromHtml(headingMatch[1]) : `Menu na ${today}`,
+        items
+    };
+}
+
+function extractPerfectCanteenMenu(html) {
+    const navigationLinks = [...html.matchAll(/<a\b[^>]*class=['"][^'"]*\bpcm-nav-link\b[^'"]*['"][^>]*>/gi)];
+    const todayLink = navigationLinks.find(match => /\bdata-today=['"]1['"]/i.test(match[0]));
+    if (!todayLink) {
+        return null;
+    }
+
+    const targetMatch = /\bhref=['"]#([^'"]+)['"]/i.exec(todayLink[0]);
+    if (!targetMatch) {
+        throw new Error("Perfect Canteen page does not identify its current daily menu.");
+    }
+
+    const sections = [...html.matchAll(/<section\b[^>]*class=['"][^'"]*\bpcm-day\b[^'"]*['"][^>]*>[\s\S]*?<\/section>/gi)];
+    const todaySection = sections.find(match => {
+        const openingTag = /^<section\b[^>]*>/i.exec(match[0]);
+        const idMatch = openingTag && /\bid=['"]([^'"]+)['"]/i.exec(openingTag[0]);
+        return idMatch?.[1] === targetMatch[1];
+    });
+    if (!todaySection) {
+        return null;
+    }
+
+    const headingMatch = /<h3\b[^>]*>([\s\S]*?)<\/h3>/i.exec(todaySection[0]);
+    const entryPattern = /<h4\b[^>]*class=['"][^'"]*\bpcm-category\b[^'"]*['"][^>]*>([\s\S]*?)<\/h4>|<div\b[^>]*class=['"][^'"]*\bpcm-meal\b[^'"]*['"][^>]*>([\s\S]*?)(?=<h4\b[^>]*class=['"][^'"]*\bpcm-category\b|<div\b[^>]*class=['"][^'"]*\bpcm-meal\b|<\/section>)/gi;
+    const items = [];
+    let category = "";
+    let entryMatch;
+
+    while ((entryMatch = entryPattern.exec(todaySection[0])) !== null) {
+        if (entryMatch[1] !== undefined) {
+            category = textFromHtml(entryMatch[1]);
+            continue;
+        }
+
+        const meal = entryMatch[2];
+        const nameMatch = /<span\b[^>]*class=['"][^'"]*\bpcm-name\b[^'"]*['"][^>]*>([\s\S]*?)<\/span>/i.exec(meal);
+        const weightMatch = /<span\b[^>]*class=['"][^'"]*\bpcm-weight\b[^'"]*['"][^>]*>([\s\S]*?)<\/span>/i.exec(meal);
+        const priceMatch = /<span\b[^>]*class=['"][^'"]*\bpcm-price\b[^'"]*['"][^>]*>([\s\S]*?)<\/span>/i.exec(meal);
+        const name = nameMatch ? textFromHtml(nameMatch[1]) : "";
+        if (name && priceMatch) {
+            items.push({
+                portion: weightMatch ? textFromHtml(weightMatch[1]) : category,
+                name,
+                price: textFromHtml(priceMatch[1])
+            });
+        }
+    }
+
+    if (items.length === 0) {
+        throw new Error("Perfect Canteen page did not contain readable daily menu items.");
+    }
+
+    return {
+        date: headingMatch ? textFromHtml(headingMatch[1]) : "Dnešní nabídka",
+        items
+    };
+}
+
+function extractBistroPdfUrl(html) {
+    const match = /<div\b[^>]*class=['"][^'"]*\bmenu-title\b[^'"]*['"][^>]*>\s*Obědové menu\s*<\/div>\s*<a\b[^>]*href=['"]([^'"]+\.pdf(?:\?[^'"]*)?)['"]/i.exec(html);
+    if (!match) {
+        throw new Error("Bistro 3B page does not contain its lunch menu PDF link.");
+    }
+
+    return new URL(match[1].replace(/&amp;/gi, "&"), restaurants[5].url).href;
+}
+
+function parseBistroMenuText(text) {
+    const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const dateMatch = lines.find(line =>
+        /\d{1,2}\.\d{1,2}\.\s*[–-]\s*\d{1,2}\.\d{1,2}\.\d{4}/.test(line)
+    );
+    if (!dateMatch) {
+        throw new Error("Bistro 3B PDF does not contain a recognizable menu date range.");
+    }
+
+    const range = /(\d{1,2})\.(\d{1,2})\.\s*[–-]\s*(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(dateMatch);
+    const today = todayIsoDate().split("-").map(Number);
+    const endYear = Number(range[5]);
+    const startMonth = Number(range[2]);
+    const endMonth = Number(range[4]);
+    const startYear = startMonth > endMonth ? endYear - 1 : endYear;
+    const start = Date.UTC(startYear, startMonth - 1, Number(range[1]));
+    const end = Date.UTC(endYear, endMonth - 1, Number(range[3]));
+    const todayUtc = Date.UTC(today[0], today[1] - 1, today[2]);
+    if (todayUtc < start || todayUtc > end) {
+        return null;
+    }
+
+    let category = "";
+    const items = [];
+    for (let index = 0; index < lines.length; index += 1) {
+        const line = lines[index];
+        if (/^PRIMI PIATTI\s*\/\s*HLAVNÍ CHOD$/i.test(line)) {
+            category = "Hlavní chod";
+            continue;
+        }
+        if (/^DOLCI\s*\/\s*DEZERTY$/i.test(line)) {
+            category = "Dezert";
+            continue;
+        }
+        if (/^Polévka dne$/i.test(line)) {
+            category = "Polévka";
+        }
+
+        if (!/^\d+(?:[,.]\d{1,2})?\s*Kč$/i.test(line) || index === 0) {
+            continue;
+        }
+
+        const name = lines[index - 1];
+        if (!name || /^(?:Bistro 3B|Mangia Bene, vivi meglio|Informace o alergenech u obsluhy|PRIMI PIATTI\s*\/\s*HLAVNÍ CHOD|DOLCI\s*\/\s*DEZERTY)$/i.test(name)
+            || /^\d{1,2}\.\d{1,2}\.\s*[–-]/.test(name)
+            || /^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/.test(name)) {
+            continue;
+        }
+
+        items.push({ portion: category, name, price: line });
+    }
+
+    if (items.length === 0) {
+        throw new Error("Bistro 3B PDF did not contain readable dishes and prices.");
+    }
+
+    return { date: `Menu ${dateMatch}`, items };
 }
 
 function todayDateLabel() {
@@ -341,6 +544,80 @@ async function loadSrdcovka() {
     };
 }
 
+async function loadKolkovnaStodulky() {
+    const response = await getResponseBody("https://stodulky.kolkovna.cz/");
+    const menu = extractKolkovnaMenu(await response.text());
+    if (!menu) {
+        return {
+            ...restaurants[4],
+            status: "unavailable",
+            date: "Dnešní nabídka",
+            items: [],
+            message: "Dnešní polední menu na webu zatím není zveřejněné."
+        };
+    }
+
+    return {
+        ...restaurants[4],
+        ...menu,
+        status: "available",
+        fetchedAt: new Date().toISOString()
+    };
+}
+
+async function loadBistro3B() {
+    const pageResponse = await getResponseBody(restaurants[5].url);
+    const pdfUrl = extractBistroPdfUrl(await pageResponse.text());
+    const pdfResponse = await getResponseBody(pdfUrl);
+    const { PDFParse } = await import("pdf-parse");
+    const parser = new PDFParse({ data: new Uint8Array(await pdfResponse.arrayBuffer()) });
+    let text;
+    try {
+        text = (await parser.getText()).text;
+    } finally {
+        await parser.destroy();
+    }
+
+    const menu = parseBistroMenuText(text);
+    if (!menu) {
+        return {
+            ...restaurants[5],
+            status: "unavailable",
+            date: "Dnešní nabídka",
+            items: [],
+            message: "Dnešní menu na webu zatím není zveřejněné."
+        };
+    }
+
+    return {
+        ...restaurants[5],
+        ...menu,
+        status: "available",
+        fetchedAt: new Date().toISOString()
+    };
+}
+
+async function loadPerfectCanteenKbStodulky() {
+    const response = await getResponseBody(restaurants[6].url);
+    const menu = extractPerfectCanteenMenu(await response.text());
+    if (!menu) {
+        return {
+            ...restaurants[6],
+            status: "unavailable",
+            date: "Dnešní nabídka",
+            items: [],
+            message: "Dnešní menu na webu zatím není zveřejněné."
+        };
+    }
+
+    return {
+        ...restaurants[6],
+        ...menu,
+        status: "available",
+        fetchedAt: new Date().toISOString()
+    };
+}
+
 async function loadSafely(restaurant, loader) {
     try {
         return await loader();
@@ -356,11 +633,20 @@ async function loadSafely(restaurant, loader) {
     }
 }
 
-export async function loadMenus() {
-    return Promise.all([
-        loadSafely(restaurants[0], loadGlobus),
-        loadSafely(restaurants[1], loadJidelnacka),
-        loadSafely(restaurants[2], loadChelsea),
-        loadSafely(restaurants[3], loadSrdcovka)
-    ]);
+export async function loadMenus(area = "all") {
+    const loaders = [
+        [restaurants[0], loadGlobus],
+        [restaurants[1], loadJidelnacka],
+        [restaurants[2], loadChelsea],
+        [restaurants[3], loadSrdcovka],
+        [restaurants[4], loadKolkovnaStodulky],
+        [restaurants[5], loadBistro3B],
+        [restaurants[6], loadPerfectCanteenKbStodulky]
+    ];
+    const selectedLoaders = area === "stodulky"
+        ? loaders.slice(4, 7)
+        : area === "letnany"
+            ? loaders.slice(0, 4)
+            : loaders;
+    return Promise.all(selectedLoaders.map(([restaurant, loader]) => loadSafely(restaurant, loader)));
 }
