@@ -16,6 +16,12 @@ const restaurants = [
         name: "Pivnice Chelsea",
         location: "Praha · Letňany",
         url: "https://www.pivnicechelsea.cz/denni-menu/"
+    },
+    {
+        id: "srdcovka",
+        name: "Srdcovka Skleník",
+        location: "Praha · Letňany",
+        url: "https://srdcovka-sklenik.cz/denni-nabidka"
     }
 ];
 
@@ -72,6 +78,66 @@ function extractGlobusMenu(html) {
     }
 
     return { date: textFromHtml(heading[1]), items };
+}
+
+function extractSrdcovkaMenu(html) {
+    const headingPattern = /<h2\b[^>]*class=['"][^'"]*\bcategory-name\b[^'"]*['"][^>]*>([\s\S]*?)<\/h2>/gi;
+    const headings = [...html.matchAll(headingPattern)];
+    const todayParts = new Intl.DateTimeFormat("cs-CZ", {
+        day: "numeric",
+        month: "numeric",
+        timeZone: "Europe/Prague"
+    }).formatToParts(new Date());
+    const todayKey = Number(todayParts.find(part => part.type === "month").value) * 100
+        + Number(todayParts.find(part => part.type === "day").value);
+
+    for (let index = 0; index < headings.length; index += 1) {
+        const heading = headings[index];
+        const date = textFromHtml(heading[1]);
+        const rangeMatch = /(\d{1,2})\.(\d{1,2})\s*[-–]\s*(\d{1,2})\.(\d{1,2})/.exec(date);
+        if (!rangeMatch) {
+            continue;
+        }
+
+        const startKey = Number(rangeMatch[2]) * 100 + Number(rangeMatch[1]);
+        const endKey = Number(rangeMatch[4]) * 100 + Number(rangeMatch[3]);
+        const coversToday = startKey <= endKey
+            ? todayKey >= startKey && todayKey <= endKey
+            : todayKey >= startKey || todayKey <= endKey;
+        if (!coversToday) {
+            continue;
+        }
+
+        const sectionStart = heading.index + heading[0].length;
+        const sectionEnd = index + 1 < headings.length ? headings[index + 1].index : html.length;
+        const section = html.slice(sectionStart, sectionEnd);
+        const itemPattern = /<div\b[^>]*class=['"][^'"]*\blist-item\b[^'"]*['"][^>]*>([\s\S]*?)(?=<div\b[^>]*class=['"][^'"]*\blist-item\b|$)/gi;
+        const items = [];
+        let itemMatch;
+
+        while ((itemMatch = itemPattern.exec(section)) !== null) {
+            const itemHtml = itemMatch[1];
+            const portionMatch = /<div\b[^>]*class=['"][^'"]*\bfood-volume\b[^'"]*['"][^>]*>([\s\S]*?)<\/div>/i.exec(itemHtml);
+            const nameMatch = /<a\b[^>]*class=['"][^'"]*\bmodify_item\b[^'"]*['"][^>]*>([\s\S]*?)<\/a>/i.exec(itemHtml);
+            const priceMatch = /<span\b[^>]*class=['"][^'"]*\bmenu-price\b[^'"]*['"][^>]*>([\s\S]*?)<\/span>/i.exec(itemHtml);
+            const name = nameMatch ? textFromHtml(nameMatch[1]) : "";
+            if (name) {
+                items.push({
+                    portion: portionMatch ? textFromHtml(portionMatch[1]) : "",
+                    name,
+                    price: priceMatch ? textFromHtml(priceMatch[1]) : ""
+                });
+            }
+        }
+
+        if (items.length === 0) {
+            throw new Error("Srdcovka Skleník page did not contain readable menu items.");
+        }
+
+        return { date, items };
+    }
+
+    return null;
 }
 
 function todayDateLabel() {
@@ -254,6 +320,27 @@ async function loadChelsea() {
     return { ...restaurants[2], ...menu, fetchedAt: new Date().toISOString() };
 }
 
+async function loadSrdcovka() {
+    const response = await getResponseBody(restaurants[3].url);
+    const menu = extractSrdcovkaMenu(await response.text());
+    if (!menu) {
+        return {
+            ...restaurants[3],
+            status: "unavailable",
+            date: "Dnešní nabídka",
+            items: [],
+            message: "Dnešní menu na webu zatím není zveřejněné."
+        };
+    }
+
+    return {
+        ...restaurants[3],
+        ...menu,
+        status: "available",
+        fetchedAt: new Date().toISOString()
+    };
+}
+
 async function loadSafely(restaurant, loader) {
     try {
         return await loader();
@@ -273,6 +360,7 @@ export async function loadMenus() {
     return Promise.all([
         loadSafely(restaurants[0], loadGlobus),
         loadSafely(restaurants[1], loadJidelnacka),
-        loadSafely(restaurants[2], loadChelsea)
+        loadSafely(restaurants[2], loadChelsea),
+        loadSafely(restaurants[3], loadSrdcovka)
     ]);
 }

@@ -20,4 +20,5 @@ Projekt používá statickou stránku v `public/` a serverless endpoint v `api/m
 
 - Restaurace Globus, Praha-Čakovice
 - Pivnice Chelsea, Praha-Letňany
+- Srdcovka Skleník, Praha-Letňany
 - Jídelna Čakovice (přes denní menu zveřejněné na Meníčka.cz)
